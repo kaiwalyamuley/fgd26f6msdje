@@ -10,7 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Great+Vibes&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="fun.css?v=3">
 </head>
 <body>
 <canvas id="hearts-bg" aria-hidden="true"></canvas>
@@ -22,14 +23,26 @@
       <svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-10-9.3C.4 8.4 2.3 4 6.4 4c2.3 0 3.9 1.3 5.6 3.3C13.7 5.3 15.3 4 17.6 4 21.7 4 23.6 8.4 22 11.7 19.5 16.4 12 21 12 21z"/></svg>
       <span class="keyhole"></span>
     </div>
-    <h1>A little something,<br><em>just for you</em></h1>
-    <p class="lock-sub">Only one person holds the key to this heart.</p>
+    <h1>Hey you <span class="peek">👀</span><br><em>guess the password</em></h1>
+    <p class="lock-sub">This page is locked. Only the love of my life knows the password.<br><b>Prove it.</b></p>
     <form id="lock-form" autocomplete="off">
       <label for="pw" class="sr">Password</label>
-      <input id="pw" type="password" placeholder="Enter the secret word" autocomplete="current-password" required>
-      <button type="submit" id="unlock-btn"><span>Open my heart</span></button>
+      <input id="pw" type="text" inputmode="numeric" maxlength="8" placeholder="• • • • • • • •" autocomplete="off" spellcheck="false" required>
+      <button type="submit" id="unlock-btn"><span>Is it this? 🤞</span></button>
     </form>
     <p id="lock-msg" role="status" aria-live="polite"></p>
+    <p id="lock-hint" aria-live="polite"></p>
+    <p id="lock-tries"></p>
+  </div>
+</section>
+
+<!-- Shown after a correct guess -->
+<section id="greet" hidden>
+  <div class="greet-card">
+    <div class="greet-emoji">🎉</div>
+    <h2 id="greet-title">YOU GOT IT!</h2>
+    <ul id="greet-checks"></ul>
+    <button class="btn" id="greet-go" hidden>Come in, my love ❤️</button>
   </div>
 </section>
 
@@ -43,6 +56,6 @@
   <div class="lb-count"></div>
 </div>
 
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>

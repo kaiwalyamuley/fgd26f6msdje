@@ -84,24 +84,77 @@ function photo(id, opts = {}) {
 }
 
 /* ---------------- Unlock ---------------- */
-let C = null;
+let C = null, tries = 0, busy = false;
+// Teasing replies for wrong guesses. Nothing here reveals the password.
+const NOPE = [
+  'Nope! 🙈 Are you sure you are my wife?',
+  'Wrong! 😤 I am telling your mom.',
+  'Hmm… should I call your best friend for help? 📞',
+  'Pratiksha… I am disappointed. (But still in love.) 💔➡️❤️',
+  'Not even close! Did you forget me already? 🥲',
+  'Wrong again! The page is laughing at you. 😂',
+  'Okay okay, I will stop teasing. Read the hint 👇',
+  'Still no! Do you need a cup of chai first? ☕',
+  'This is getting embarrassing for both of us. 🫣',
+  'I believe in you! (Barely.) 💪'
+];
+const HINTS = [
+  [2, 'Hint #1: It is 8 digits. Only numbers. 🔢'],
+  [4, 'Hint #2: It is a date, written as DD MM YYYY. 📅'],
+  [6, 'Hint #3: A very special date, and no, it is not our anniversary 😉'],
+  [9, 'Hint #4: It starts with 01… 👀']
+];
+const pwIn = $('#pw');
+pwIn.addEventListener('input', () => {
+  pwIn.value = pwIn.value.replace(/\D/g, '').slice(0, 8);
+  $('.lock-card').classList.remove('nope');
+  if (pwIn.value.length === 8) $('#lock-form').requestSubmit();
+});
 $('#lock-form').addEventListener('submit', async e => {
   e.preventDefault();
-  const pw = $('#pw').value, btn = $('#unlock-btn'), msg = $('#lock-msg');
-  btn.disabled = true; msg.textContent = 'Unlocking…';
+  if (busy) return;
+  const pw = pwIn.value, btn = $('#unlock-btn'), msg = $('#lock-msg'), card = $('.lock-card');
+  if (pw.length < 8) { msg.textContent = 'Psst… it needs 8 digits. 🤫'; return; }
+  busy = true; btn.disabled = true; msg.textContent = 'Checking… 🤔';
   try {
     const key = await deriveKey(pw);
     C = JSON.parse(new TextDecoder().decode(await open('data/content.bin', key)));
     KEY = key;
-    const r = btn.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, 24);
+    const r = btn.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, 30);
     $('#lock').classList.add('gone');
-    setTimeout(() => { $('#lock').remove(); build(); }, 700);
+    setTimeout(() => { $('#lock').remove(); greet(); }, 600);
   } catch {
-    msg.textContent = "That's not quite it — try again ♥";
-    const card = $('.lock-card'); card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
-    btn.disabled = false; $('#pw').select();
+    tries++;
+    msg.textContent = pw === '18032019' ? 'Aww, our anniversary! 🥹 So sweet… but nope 😄' : NOPE[(tries - 1) % NOPE.length];
+    $('#lock-hint').innerHTML = '';
+    HINTS.filter(([n]) => tries >= n).forEach(([, h]) => $('#lock-hint').appendChild(text('div', '', h)));
+    $('#lock-tries').textContent = `Wrong guesses: ${tries} ${'😅'.repeat(Math.min(tries, 5))}`;
+    card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake', 'nope');
+    btn.disabled = false; busy = false; pwIn.value = ''; pwIn.focus();
   }
 });
+
+/* Celebration after the right guess */
+function greet() {
+  const g = $('#greet'); g.hidden = false;
+  $('#greet-title').textContent = tries === 0 ? `First try?! 😍 Of course, ${C.her}!` : `YOU GOT IT, ${C.her.toUpperCase()}! 🎉`;
+  const checks = [
+    ['🔐', 'Password: correct'],
+    ['😍', 'Cuteness level: off the charts'],
+    ['🧠', 'Smart: obviously'],
+    ['💍', 'My wife: CONFIRMED'],
+    ['❤️', 'Access granted to my whole heart']
+  ];
+  if (tries >= 3) checks.splice(1, 0, ['😅', `Took ${tries + 1} tries… we'll pretend it was 1`]);
+  const ul = $('#greet-checks');
+  checks.forEach(([e, t], i) => {
+    const li = el('li'); li.append(text('span', '', e), document.createTextNode(t)); ul.appendChild(li);
+    setTimeout(() => { li.classList.add('in'); }, 500 + i * 550);
+  });
+  for (let i = 0; i < 8; i++) setTimeout(() => burst(Math.random() * innerWidth, Math.random() * innerHeight * .7, 14), i * 220);
+  setTimeout(() => { $('#greet-go').hidden = false; $('#greet-go').focus(); }, 700 + checks.length * 550);
+  $('#greet-go').onclick = () => { g.remove(); build(); scrollTo(0, 0); };
+}
 
 /* ---------------- Build the page ---------------- */
 function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
@@ -198,6 +251,8 @@ function build() {
   });
   game.append(bh, status); gs.appendChild(game); app.appendChild(gs);
 
+  buildQuiz(app); buildPop(app); buildWheel(app);
+
   /* Gallery */
   const gls = el('section', 'block');
   gls.append(text('p', 'eyebrow', 'All our moments'), el('h2', 'title reveal', 'Our little <span class="s">album</span>'),
@@ -208,6 +263,8 @@ function build() {
     const idx = gallery.push(id) - 1; b.addEventListener('click', () => openLB(idx)); gal.appendChild(b);
   }
   gls.appendChild(gal); app.appendChild(gls);
+
+  buildScratch(app); buildCoupons(app); buildAngry(app);
 
   /* Letter */
   const ls = el('section', 'block');
@@ -254,6 +311,202 @@ function build() {
   /* Scroll reveals */
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .12 });
   document.querySelectorAll('.reveal').forEach(n => io.observe(n));
+}
+
+/* ---------------- Fun sections ---------------- */
+function section(app, eyebrow, titleHTML, lede) {
+  const s = el('section', 'block');
+  s.append(text('p', 'eyebrow', eyebrow), el('h2', 'title reveal', titleHTML));
+  if (lede) s.appendChild(text('p', 'lede reveal', lede));
+  app.appendChild(s); return s;
+}
+
+/* Rigged quiz: every answer gets a cheeky reply, and the score is always 100% */
+function buildQuiz(app) {
+  const s = section(app, 'Pop quiz', 'How well do you know <span class="s">us?</span>', 'Answer honestly. (I will judge you either way.)');
+  const box = el('div', 'quiz reveal'); s.appendChild(box);
+  let i = 0;
+  const render = () => {
+    box.innerHTML = '';
+    if (i >= C.quiz.length) {
+      box.append(text('p', 'q-score', 'Score: 100%'), text('p', 'q-reply', C.quizEnd));
+      const again = text('button', 'btn', 'Play again'); again.onclick = () => { i = 0; render(); }; box.appendChild(again);
+      const r = box.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + 60, 24); return;
+    }
+    const q = C.quiz[i];
+    box.append(text('div', 'q-num', `Question ${i + 1} of ${C.quiz.length}`), text('h3', '', q.q));
+    const opts = el('div', 'q-opts'), reply = el('p', 'q-reply');
+    q.opts.forEach(o => {
+      const b = text('button', 'q-opt', o.t);
+      b.onclick = e => {
+        opts.querySelectorAll('button').forEach(x => x.disabled = true); b.classList.add('picked');
+        reply.textContent = o.r; burst(e.clientX, e.clientY, 8);
+        const next = text('button', 'btn', i + 1 < C.quiz.length ? 'Next question →' : 'See my score');
+        next.onclick = () => { i++; render(); }; box.appendChild(next);
+      };
+      opts.appendChild(b);
+    });
+    box.append(opts, reply);
+  };
+  render();
+}
+
+/* Pop the kisses: tap the good stuff, avoid the bad stuff */
+function buildPop(app) {
+  const s = section(app, 'Mini game', 'Catch my <span class="s">kisses</span>', 'Tap the kisses and hearts before they float away. Avoid the fights, the phone and… broccoli. 20 seconds. Go!');
+  const arena = el('div', 'pop-arena reveal'); s.appendChild(arena);
+  const hud = el('div', 'pop-hud', '<span>💋 <b class="sc">0</b></span><span>⏱ <b class="tm">20</b>s</span>'); arena.appendChild(hud);
+  const ITEMS = [
+    ['💋', 1, '+1 kiss'], ['❤️', 1, '+1'], ['😘', 2, '+2 mwah!'], ['💖', 1, '+1'], ['🥰', 2, '+2'],
+    ['💍', 5, '+5 forever!'], ['😤', -3, '−3 fight!'], ['📱', -2, '−2 phone on a date?!'], ['🥦', -1, '−1 broccoli?!']
+  ];
+  const weights = [5, 5, 3, 4, 3, 1, 2, 2, 2];
+  const pick = () => { let r = Math.random() * weights.reduce((a, b) => a + b); for (let k = 0; k < ITEMS.length; k++) { r -= weights[k]; if (r < 0) return ITEMS[k]; } return ITEMS[0]; };
+  let score = 0, left = 20, items = [], timers = [], playing = false, raf;
+  const overlay = (title, sub, label) => {
+    const o = el('div', 'pop-overlay'); const d = el('div');
+    d.append(text('h3', '', title), text('p', '', sub)); const b = text('button', 'btn', label); b.onclick = () => { o.remove(); start(); };
+    d.appendChild(b); o.appendChild(d); arena.appendChild(o);
+  };
+  const float = (x, y, t, good) => { const f = text('span', 'pop-float', t); f.style.left = x + 'px'; f.style.top = y + 'px'; f.style.color = good ? '#ffb3c8' : '#ffd36b'; arena.appendChild(f); setTimeout(() => f.remove(), 900); };
+  function spawn() {
+    const [e, pts, label] = pick();
+    const b = text('button', 'pop-item', e); b.setAttribute('aria-label', 'pop');
+    const w = arena.clientWidth; const it = { b, x: 10 + Math.random() * (w - 70), y: arena.clientHeight + 10, v: 1.6 + Math.random() * 1.8 + (20 - left) * .06, drift: Math.random() * 2 - 1 };
+    b.style.left = it.x + 'px';
+    b.addEventListener('pointerdown', ev => {
+      ev.preventDefault(); if (!playing) return;
+      score = Math.max(0, score + pts); hud.querySelector('.sc').textContent = score;
+      float(it.x, it.y, label, pts > 0); if (pts > 0) burst(ev.clientX, ev.clientY, 5);
+      b.remove(); items = items.filter(z => z !== it);
+    });
+    arena.appendChild(b); items.push(it);
+  }
+  function loop() {
+    for (const it of items) { it.y -= it.v; it.x += it.drift * .4; it.b.style.transform = `translate(0, ${it.y - arena.clientHeight}px)`; it.b.style.left = it.x + 'px'; }
+    items = items.filter(it => { if (it.y < -70) { it.b.remove(); return false; } return true; });
+    if (playing) raf = requestAnimationFrame(loop);
+  }
+  function start() {
+    score = 0; left = 20; playing = true; hud.querySelector('.sc').textContent = 0; hud.querySelector('.tm').textContent = 20;
+    timers.push(setInterval(spawn, 420));
+    timers.push(setInterval(() => { left--; hud.querySelector('.tm').textContent = left; if (left <= 0) end(); }, 1000));
+    loop();
+  }
+  function end() {
+    playing = false; timers.forEach(clearInterval); timers = []; cancelAnimationFrame(raf);
+    items.forEach(it => it.b.remove()); items = [];
+    const verdict = score >= 40 ? 'Kiss champion of the universe! 👑 You owe me zero kisses today. (Just kidding, you owe me more.)'
+      : score >= 25 ? 'Impressive! You clearly have experience catching my kisses. 😏'
+      : score >= 12 ? 'Not bad! But I expected more from my wife. Practice tonight? 😘'
+      : 'Wow. Did you even try? 😂 I am keeping all those kisses for myself then.';
+    overlay(`${score} kisses caught!`, verdict, 'Play again');
+  }
+  overlay('Ready? 💋', 'Tap the good stuff. Avoid 😤 📱 🥦', 'Start!');
+}
+
+/* Spin the wheel for date night */
+function buildWheel(app) {
+  const s = section(app, 'Can\'t decide?', 'Spin for <span class="s">date night</span>', 'Whatever it lands on, we do it. No arguing. (Rules made by me, just now.)');
+  const wrap = el('div', 'wheel-wrap reveal'); s.appendChild(wrap);
+  const box = el('div', 'wheel-box'); const cvs = el('canvas'); cvs.id = 'wheel'; cvs.width = cvs.height = 720; box.appendChild(cvs);
+  const result = el('p', 'wheel-result'); const spin = text('button', 'btn', 'Spin it! 🎡');
+  wrap.append(box, spin, result);
+  const opts = C.wheel, n = opts.length, g = cvs.getContext('2d'), colors = ['#e8577e', '#5a1e3a', '#f7b6c8', '#7a2a4f', '#f3c98b', '#3f1530'];
+  for (let k = 0; k < n; k++) {
+    const a0 = -Math.PI / 2 + k * 2 * Math.PI / n, a1 = a0 + 2 * Math.PI / n;
+    g.beginPath(); g.moveTo(360, 360); g.arc(360, 360, 356, a0, a1); g.closePath(); g.fillStyle = colors[k % colors.length]; g.fill();
+    g.save(); g.translate(360, 360); g.rotate((a0 + a1) / 2); g.textAlign = 'right'; g.textBaseline = 'middle';
+    const light = [2, 4].includes(k % colors.length); g.fillStyle = light ? '#4a1631' : '#fff4ec';
+    g.font = '600 30px Nunito, sans-serif'; g.fillText(opts[k], 330, 0); g.restore();
+  }
+  g.beginPath(); g.arc(360, 360, 40, 0, Math.PI * 2); g.fillStyle = '#fff4ec'; g.fill(); g.font = '40px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('💗', 360, 362);
+  let turn = 0, spinning = false;
+  spin.onclick = () => {
+    if (spinning) return; spinning = true; result.textContent = 'Spinning… 🤞';
+    const k = Math.floor(Math.random() * n), seg = 360 / n;
+    const target = 360 - (k * seg + seg / 2) + (Math.random() - .5) * seg * .6;
+    turn += 360 * 6 + ((target - turn % 360) + 360) % 360;
+    cvs.style.transform = `rotate(${turn}deg)`;
+    setTimeout(() => {
+      spinning = false; result.textContent = `Tonight: ${opts[k]}! 🎉`;
+      const r = box.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, 20);
+    }, reduced ? 50 : 5100);
+  };
+}
+
+/* Scratch card with a surprise underneath */
+function buildScratch(app) {
+  const s = section(app, 'Scratch card', 'A little <span class="s">surprise</span>', 'Scratch the gold with your finger (or mouse) to see what is underneath.');
+  const card = el('div', 'scratch reveal'); s.appendChild(card);
+  const ph = photo(C.scratch.photo); card.appendChild(ph); card.appendChild(text('div', 'msg', C.scratch.text));
+  const cvs = el('canvas'); card.appendChild(cvs);
+  let g, done = false, down = false;
+  const paint = () => {
+    const r = card.getBoundingClientRect(); cvs.width = r.width * devicePixelRatio; cvs.height = r.height * devicePixelRatio;
+    g = cvs.getContext('2d'); const gr = g.createLinearGradient(0, 0, cvs.width, cvs.height);
+    gr.addColorStop(0, '#f3c98b'); gr.addColorStop(.5, '#ffe7b8'); gr.addColorStop(1, '#d9a35f'); g.fillStyle = gr; g.fillRect(0, 0, cvs.width, cvs.height);
+    g.fillStyle = '#7a4a1f'; g.textAlign = 'center'; g.font = `700 ${26 * devicePixelRatio}px Nunito, sans-serif`;
+    g.fillText('Scratch me! 🪙', cvs.width / 2, cvs.height / 2); g.font = `${16 * devicePixelRatio}px Nunito, sans-serif`;
+    g.fillText('something is hiding here…', cvs.width / 2, cvs.height / 2 + 34 * devicePixelRatio);
+    g.globalCompositeOperation = 'destination-out';
+  };
+  new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { paint(); o.disconnect(); } }).observe(card);
+  const scratch = e => {
+    if (!down || done || !g) return; const r = cvs.getBoundingClientRect();
+    g.beginPath(); g.arc((e.clientX - r.left) * devicePixelRatio, (e.clientY - r.top) * devicePixelRatio, 26 * devicePixelRatio, 0, Math.PI * 2); g.fill();
+  };
+  const check = () => {
+    if (done || !g) return; const d = g.getImageData(0, 0, cvs.width, cvs.height).data; let clear = 0;
+    for (let k = 3; k < d.length; k += 64) if (d[k] === 0) clear++;
+    if (clear / (d.length / 64) > .5) { done = true; cvs.style.opacity = 0; setTimeout(() => cvs.remove(), 800);
+      const r = card.getBoundingClientRect(); for (let k = 0; k < 4; k++) setTimeout(() => burst(r.left + r.width / 2, r.top + r.height / 2, 18), k * 200); }
+  };
+  cvs.addEventListener('pointerdown', e => { down = true; cvs.setPointerCapture(e.pointerId); scratch(e); });
+  cvs.addEventListener('pointermove', scratch);
+  cvs.addEventListener('pointerup', () => { down = false; check(); });
+  cvs.addEventListener('pointercancel', () => { down = false; });
+}
+
+/* Love coupons she can redeem (remembered on her phone) */
+function buildCoupons(app) {
+  const s = section(app, 'Valid forever', 'Love <span class="s">coupons</span>', 'Tap a coupon to redeem it, then show it to me. I am legally (emotionally) bound to honour it.');
+  const grid = el('div', 'coupons'); s.appendChild(grid);
+  const KEYS = 'love-coupons-used'; let used = [];
+  try { used = JSON.parse(localStorage.getItem(KEYS) || '[]'); } catch {}
+  const msg = el('p', 'q-reply center'); msg.style.textAlign = 'center';
+  C.coupons.forEach((c, i) => {
+    const b = el('button', 'coupon reveal' + (used.includes(i) ? ' used' : ''));
+    b.append(text('div', 'c-emoji', c.e), text('b', '', c.t), text('small', '', c.s), text('span', 'stamp', 'REDEEMED'));
+    b.onclick = e => {
+      if (b.classList.contains('used')) { msg.textContent = 'Already used! Nice try 😏 (…okay, ask me nicely and I might do it again.)'; return; }
+      b.classList.add('used'); used.push(i); try { localStorage.setItem(KEYS, JSON.stringify(used)); } catch {}
+      msg.textContent = `Redeemed: “${c.t}” ✅ Screenshot this and show it to me!`; burst(e.clientX, e.clientY, 14);
+    };
+    grid.appendChild(b);
+  });
+  s.appendChild(msg);
+}
+
+/* "Are you angry with me?" apology machine */
+function buildAngry(app) {
+  const s = section(app, 'Emergency button', 'Are you <span class="s">angry</span> with me?', 'Press this whenever I mess up. It has a 100% success rate. (Probably.)');
+  const box = el('div', 'angry reveal'); s.appendChild(box);
+  const face = text('span', 'angry-face', '😠'); const reply = el('p', 'angry-reply');
+  const row = el('div', 'row'); const yes = text('button', 'btn', 'Yes, I am angry 😤'); const no = text('button', 'btn-ghost', 'No, I love you 🥰');
+  row.append(yes, no); box.append(face, reply, row);
+  const faces = ['😠', '😤', '😒', '😑', '🙂', '😊'];
+  let k = 0;
+  yes.onclick = e => {
+    reply.textContent = C.apologies[k % C.apologies.length]; k++;
+    face.textContent = faces[Math.min(k, faces.length - 1)]; face.style.transform = `scale(${1 + Math.min(k, 6) * .05})`;
+    yes.textContent = k < 3 ? 'Still angry 😤' : k < 6 ? 'Hmm… still a little 🤏' : 'Okay fine, one more 😏';
+    burst(e.clientX, e.clientY, 6);
+  };
+  no.onclick = e => {
+    face.textContent = '🥰'; face.style.transform = 'scale(1.2)'; reply.textContent = 'Phew! Best news of my day. I love you too — more. ❤️';
+    yes.textContent = 'Yes, I am angry 😤'; k = 0; const r = face.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, 22);
+  };
 }
 
 function typeLoop(node, lines) {

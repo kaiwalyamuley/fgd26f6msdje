@@ -24,7 +24,7 @@ const content = JSON.parse(await readFile('private/content.json', 'utf8'));
 const meta = JSON.parse(await readFile('private/photos/_meta.json', 'utf8'));
 const dims = Object.fromEntries(meta.map(m => [m.file.replace('.jpg', ''), [m.w, m.h]]));
 
-const used = new Set([content.heroPhoto, content.finalePhoto, ...content.chapters.flatMap(c => c.photos), ...content.gallery]);
+const used = new Set([content.heroPhoto, content.finalePhoto, content.scratch?.photo, ...content.chapters.flatMap(c => c.photos), ...content.gallery]);
 content.dims = {};
 for (const id of used) { if (!dims[id]) throw new Error('Unknown photo ' + id); content.dims[id] = dims[id]; }
 
