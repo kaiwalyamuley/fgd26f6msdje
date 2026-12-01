@@ -143,7 +143,8 @@ function greet() {
     ['😍', 'Cuteness level: off the charts'],
     ['🧠', 'Smart: obviously'],
     ['💍', 'My wife: CONFIRMED'],
-    ['❤️', 'Access granted to my whole heart']
+    ['❤️', 'Access granted to my whole heart'],
+    ['💗', 'Love You Forever Wifey']
   ];
   if (tries >= 3) checks.splice(1, 0, ['😅', `Took ${tries + 1} tries… we'll pretend it was 1`]);
   const ul = $('#greet-checks');
@@ -160,17 +161,41 @@ function greet() {
 function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
 function text(tag, cls, t) { const e = el(tag, cls); e.textContent = t; return e; }
 const gallery = []; // order for lightbox
+const LOVE = 'Love You Forever Wifey 💗';
+
+/* Her answers and scores, kept on her phone so the report card can show everything */
+const R = (() => { try { return JSON.parse(localStorage.getItem('love-results') || '{}'); } catch { return {}; } })();
+const reportHooks = [];
+function save(k, v) { R[k] = v; try { localStorage.setItem('love-results', JSON.stringify(R)); } catch {} reportHooks.forEach(f => f()); }
+const stamp = () => new Date().toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+/* A reward ticket she screenshots and sends to claim */
+function claimCard(title, lines, reward) {
+  const c = el('div', 'claim');
+  c.append(text('div', 'claim-top', '🎟️ REWARD TICKET'), text('h4', '', title));
+  if (lines?.length) { const ul = el('ul'); lines.forEach(l => ul.appendChild(text('li', '', l))); c.appendChild(ul); }
+  if (reward) { const rw = el('div', 'claim-reward'); rw.append(text('small', '', 'You won'), text('b', '', reward)); c.appendChild(rw); }
+  c.append(text('p', 'claim-shot', `📸 Screenshot this & send it to ${C.him} to claim your reward!`),
+    text('div', 'claim-foot', `${LOVE} · ${stamp()}`));
+  return c;
+}
+
+/* Scrolling ribbon between sections */
+function ribbon(app) {
+  const r = el('div', 'ribbon'); r.setAttribute('aria-hidden', 'true');
+  const t = el('div', 'ribbon-track'); t.textContent = `${LOVE}  ✦  `.repeat(12); r.appendChild(t); app.appendChild(r);
+}
 
 function build() {
   const app = $('#app'); app.hidden = false;
-  document.title = `For ${C.her} ♥`;
+  document.title = `${LOVE} — ${C.her}`;
   addEventListener('click', e => { if (!e.target.closest('button, a, input, .polaroid, .g-item')) burst(e.clientX, e.clientY, 6); });
 
   /* Hero */
   const hero = el('section', 'hero');
   const inner = el('div');
   const hp = el('div', 'hero-photo'); hp.appendChild(photo(C.heroPhoto, { eager: true, alt: `${C.her} and ${C.him}` })); hp.firstChild.style.height = '100%';
-  inner.append(hp, text('p', 'for', 'For my beautiful wife'), text('h1', '', C.her), el('p', 'typed'));
+  inner.append(hp, text('p', 'for', 'For my beautiful wife'), text('h1', '', C.her), text('p', 'forever', LOVE), el('p', 'typed'));
   const cue = el('a', 'scroll-cue', '<span></span>Scroll'); cue.href = '#counter'; inner.appendChild(cue);
   hero.appendChild(inner); app.appendChild(hero);
   typeLoop($('.typed', hero), C.heroLines);
@@ -187,6 +212,7 @@ function build() {
     const v = [Math.floor(s / 86400), Math.floor(s % 86400 / 3600), Math.floor(s % 3600 / 60), s % 60];
     v.forEach((n, i) => parts[i].textContent = i ? String(n).padStart(2, '0') : n.toLocaleString()); };
   upd(); setInterval(upd, 1000);
+  ribbon(app);
 
   /* Timeline */
   const ts = el('section', 'block');
@@ -246,12 +272,16 @@ function build() {
     status.textContent = taps < NEED ? `${taps} kiss${taps > 1 ? 'es' : ''} — ${lines[Math.min(4, Math.floor(taps / NEED * 5))]}` : '';
     if (taps === NEED) {
       const r = bh.getBoundingClientRect(); for (let i = 0; i < 4; i++) setTimeout(() => burst(r.left + r.width / 2, r.top + r.height / 2, 20), i * 180);
-      game.appendChild(text('p', 'game-done', `My heart is full — of you, ${C.her}.`));
+      game.appendChild(text('p', 'game-done', `My heart is full — of you, ${C.her}. ${LOVE}`));
+      game.appendChild(claimCard('Heart filled! ❤️', [`${NEED} kisses sent`], '25 real kisses, delivered in person 😘'));
+      save('heart', true);
     }
   });
   game.append(bh, status); gs.appendChild(game); app.appendChild(gs);
 
+  ribbon(app);
   buildQuiz(app); buildPop(app); buildWheel(app);
+  ribbon(app);
 
   /* Gallery */
   const gls = el('section', 'block');
@@ -265,6 +295,8 @@ function build() {
   gls.appendChild(gal); app.appendChild(gls);
 
   buildScratch(app); buildCoupons(app); buildAngry(app);
+  buildReport(app);
+  ribbon(app);
 
   /* Letter */
   const ls = el('section', 'block');
@@ -275,6 +307,7 @@ function build() {
   const hint = text('p', 'env-hint', 'Tap the envelope to open it');
   const letter = el('div', 'letter'); letter.hidden = true;
   C.letter.forEach(p => letter.appendChild(text('p', '', p))); letter.appendChild(text('p', 'sig', C.him));
+  letter.appendChild(text('p', 'ps', `P.S. ${LOVE}`));
   env.addEventListener('click', e => {
     if (env.classList.contains('open')) return;
     env.classList.add('open'); burst(e.clientX, e.clientY, 16); hint.textContent = '';
@@ -300,13 +333,15 @@ function build() {
   };
   no.addEventListener('mouseenter', dodge); no.addEventListener('touchstart', e => { e.preventDefault(); dodge(); }, { passive: false }); no.addEventListener('click', dodge);
   yes.addEventListener('click', () => {
-    yesMsg.textContent = C.finaleYes; no.remove();
+    yesMsg.textContent = `${C.finaleYes} ${LOVE}`; no.remove(); save('forever', dodges);
+    fin.appendChild(claimCard('She said YES! 💍', [dodges ? `Tried to press "No" ${dodges} time${dodges > 1 ? 's' : ''} 😏` : 'Pressed "Yes" straight away 😍'], 'Me. Forever. No returns, no refunds. 💞'));
     const shower = () => burst(Math.random() * innerWidth, Math.random() * innerHeight * .8, 14);
     for (let i = 0; i < 16; i++) setTimeout(shower, i * 140);
   });
   fin.append(fp, text('h2', '', C.finaleQuestion), choices, yesMsg); fs.appendChild(fin); app.appendChild(fs);
 
-  const ft = el('footer', '', `Made with all my love, for you — <b></b>`); $('b', ft).textContent = C.him; app.after(ft);
+  const ft = el('footer', '', `<div class="ft-love"></div>Made with all my love, for you — <b></b>`);
+  $('b', ft).textContent = C.him; $('.ft-love', ft).textContent = LOVE; app.after(ft);
 
   /* Scroll reveals */
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .12 });
@@ -323,14 +358,16 @@ function section(app, eyebrow, titleHTML, lede) {
 
 /* Rigged quiz: every answer gets a cheeky reply, and the score is always 100% */
 function buildQuiz(app) {
-  const s = section(app, 'Pop quiz', 'How well do you know <span class="s">us?</span>', 'Answer honestly. (I will judge you either way.)');
+  const s = section(app, 'Pop quiz', 'How well do you know <span class="s">us?</span>', 'Answer honestly. (I will judge you either way.) At the end you get a reward ticket — screenshot it and send it to me to claim! 😏');
   const box = el('div', 'quiz reveal'); s.appendChild(box);
-  let i = 0;
+  let i = 0, answers = [];
   const render = () => {
     box.innerHTML = '';
     if (i >= C.quiz.length) {
-      box.append(text('p', 'q-score', 'Score: 100%'), text('p', 'q-reply', C.quizEnd));
-      const again = text('button', 'btn', 'Play again'); again.onclick = () => { i = 0; render(); }; box.appendChild(again);
+      save('quiz', answers);
+      box.append(text('p', 'q-score', 'Score: 100%'), text('p', 'q-reply', `${C.quizEnd} ${LOVE}`),
+        claimCard('Quiz completed — 100%! 🏆', answers.map(a => `${a.q} → ${a.a}`), 'One tight hug + a forehead kiss 🤗'));
+      const again = text('button', 'btn', 'Play again'); again.onclick = () => { i = 0; answers = []; render(); }; box.appendChild(again);
       const r = box.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + 60, 24); return;
     }
     const q = C.quiz[i];
@@ -340,7 +377,7 @@ function buildQuiz(app) {
       const b = text('button', 'q-opt', o.t);
       b.onclick = e => {
         opts.querySelectorAll('button').forEach(x => x.disabled = true); b.classList.add('picked');
-        reply.textContent = o.r; burst(e.clientX, e.clientY, 8);
+        reply.textContent = o.r; burst(e.clientX, e.clientY, 8); answers[i] = { q: q.q, a: o.t };
         const next = text('button', 'btn', i + 1 < C.quiz.length ? 'Next question →' : 'See my score');
         next.onclick = () => { i++; render(); }; box.appendChild(next);
       };
@@ -355,6 +392,7 @@ function buildQuiz(app) {
 function buildPop(app) {
   const s = section(app, 'Mini game', 'Catch my <span class="s">kisses</span>', 'Tap the kisses and hearts before they float away. Avoid the fights, the phone and… broccoli. 20 seconds. Go!');
   const arena = el('div', 'pop-arena reveal'); s.appendChild(arena);
+  const slot = el('div', 'claim-slot'); s.appendChild(slot);
   const hud = el('div', 'pop-hud', '<span>💋 <b class="sc">0</b></span><span>⏱ <b class="tm">20</b>s</span>'); arena.appendChild(hud);
   const ITEMS = [
     ['💋', 1, '+1 kiss'], ['❤️', 1, '+1'], ['😘', 2, '+2 mwah!'], ['💖', 1, '+1'], ['🥰', 2, '+2'],
@@ -401,6 +439,9 @@ function buildPop(app) {
       : score >= 12 ? 'Not bad! But I expected more from my wife. Practice tonight? 😘'
       : 'Wow. Did you even try? 😂 I am keeping all those kisses for myself then.';
     overlay(`${score} kisses caught!`, verdict, 'Play again');
+    const best = Math.max(score, R.kissBest || 0); save('kissBest', best); save('kissPlays', (R.kissPlays || 0) + 1);
+    const prize = score >= 40 ? 'Dinner at a place of your choice 🍽️' : score >= 25 ? 'An ice cream date 🍦' : score >= 12 ? 'Your favourite chocolate 🍫' : 'One forehead kiss (consolation prize) 😘';
+    slot.replaceChildren(claimCard(`Kiss game: ${score} caught! 💋`, [`Best score so far: ${best}`, verdict], prize));
   }
   overlay('Ready? 💋', 'Tap the good stuff. Avoid 😤 📱 🥦', 'Start!');
 }
@@ -411,7 +452,8 @@ function buildWheel(app) {
   const wrap = el('div', 'wheel-wrap reveal'); s.appendChild(wrap);
   const box = el('div', 'wheel-box'); const cvs = el('canvas'); cvs.id = 'wheel'; cvs.width = cvs.height = 720; box.appendChild(cvs);
   const result = el('p', 'wheel-result'); const spin = text('button', 'btn', 'Spin it! 🎡');
-  wrap.append(box, spin, result);
+  const slot = el('div', 'claim-slot');
+  wrap.append(box, spin, result, slot);
   const opts = C.wheel, n = opts.length, g = cvs.getContext('2d'), colors = ['#e8577e', '#5a1e3a', '#f7b6c8', '#7a2a4f', '#f3c98b', '#3f1530'];
   for (let k = 0; k < n; k++) {
     const a0 = -Math.PI / 2 + k * 2 * Math.PI / n, a1 = a0 + 2 * Math.PI / n;
@@ -430,6 +472,8 @@ function buildWheel(app) {
     cvs.style.transform = `rotate(${turn}deg)`;
     setTimeout(() => {
       spinning = false; result.textContent = `Tonight: ${opts[k]}! 🎉`;
+      const spins = (R.wheel || []).concat(opts[k]).slice(-5); save('wheel', spins);
+      slot.replaceChildren(claimCard('Date night decided! 🎡', spins.length > 1 ? [`Earlier spins: ${spins.slice(0, -1).join(', ')}`] : [], opts[k]));
       const r = box.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, 20);
     }, reduced ? 50 : 5100);
   };
@@ -460,7 +504,8 @@ function buildScratch(app) {
     if (done || !g) return; const d = g.getImageData(0, 0, cvs.width, cvs.height).data; let clear = 0;
     for (let k = 3; k < d.length; k += 64) if (d[k] === 0) clear++;
     if (clear / (d.length / 64) > .5) { done = true; cvs.style.opacity = 0; setTimeout(() => cvs.remove(), 800);
-      const r = card.getBoundingClientRect(); for (let k = 0; k < 4; k++) setTimeout(() => burst(r.left + r.width / 2, r.top + r.height / 2, 18), k * 200); }
+      const r = card.getBoundingClientRect(); for (let k = 0; k < 4; k++) setTimeout(() => burst(r.left + r.width / 2, r.top + r.height / 2, 18), k * 200);
+      save('scratch', true); s.appendChild(claimCard('Scratch card winner! 🪙', [], C.scratch.text)); }
   };
   cvs.addEventListener('pointerdown', e => { down = true; cvs.setPointerCapture(e.pointerId); scratch(e); });
   cvs.addEventListener('pointermove', scratch);
@@ -481,11 +526,14 @@ function buildCoupons(app) {
     b.onclick = e => {
       if (b.classList.contains('used')) { msg.textContent = 'Already used! Nice try 😏 (…okay, ask me nicely and I might do it again.)'; return; }
       b.classList.add('used'); used.push(i); try { localStorage.setItem(KEYS, JSON.stringify(used)); } catch {}
-      msg.textContent = `Redeemed: “${c.t}” ✅ Screenshot this and show it to me!`; burst(e.clientX, e.clientY, 14);
+      save('coupons', used.map(j => C.coupons[j].t));
+      msg.textContent = `Redeemed: “${c.t}” ✅ ${LOVE}`; burst(e.clientX, e.clientY, 14);
+      slot.replaceChildren(claimCard(`Coupon redeemed ${c.e}`, [c.s], c.t));
     };
     grid.appendChild(b);
   });
-  s.appendChild(msg);
+  const slot = el('div', 'claim-slot');
+  s.append(msg, slot);
 }
 
 /* "Are you angry with me?" apology machine */
@@ -501,12 +549,37 @@ function buildAngry(app) {
     reply.textContent = C.apologies[k % C.apologies.length]; k++;
     face.textContent = faces[Math.min(k, faces.length - 1)]; face.style.transform = `scale(${1 + Math.min(k, 6) * .05})`;
     yes.textContent = k < 3 ? 'Still angry 😤' : k < 6 ? 'Hmm… still a little 🤏' : 'Okay fine, one more 😏';
-    burst(e.clientX, e.clientY, 6);
+    burst(e.clientX, e.clientY, 6); save('angryTaps', (R.angryTaps || 0) + 1);
   };
+  const slot = el('div', 'claim-slot'); box.appendChild(slot);
   no.onclick = e => {
-    face.textContent = '🥰'; face.style.transform = 'scale(1.2)'; reply.textContent = 'Phew! Best news of my day. I love you too — more. ❤️';
+    face.textContent = '🥰'; face.style.transform = 'scale(1.2)'; reply.textContent = `Phew! Best news of my day. I love you too — more. ${LOVE}`;
+    const taps = R.angryTaps || 0;
+    if (taps) slot.replaceChildren(claimCard('Peace treaty signed 🕊️', [`Pressed "angry" ${taps} time${taps > 1 ? 's' : ''} before forgiving me`], 'An apology hug + your favourite snack 🍫'));
+    save('forgiven', true);
     yes.textContent = 'Yes, I am angry 😤'; k = 0; const r = face.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, 22);
   };
+}
+
+/* Report card: everything she answered and won, in one screenshot */
+function buildReport(app) {
+  const s = section(app, 'Your results', 'Your report <span class="s">card</span>', 'Everything you answered and won on this page, all in one place. Screenshot it and send it to me to claim ALL your rewards! 📸');
+  const box = el('div', 'report reveal'); s.appendChild(box);
+  const render = () => {
+    const rows = [];
+    rows.push(['🔐 Password', tries ? `Guessed after ${tries + 1} tries` : 'Guessed on the first try! 😍']);
+    rows.push(['❤️ Fill my heart', R.heart ? 'Filled! 25 kisses owed 😘' : 'Not played yet']);
+    rows.push(['📝 Quiz', R.quiz?.length ? '100% (rigged, obviously)' : 'Not played yet']);
+    (R.quiz || []).forEach(a => rows.push(['   ' + a.q, a.a]));
+    rows.push(['💋 Kiss game', R.kissBest != null ? `Best: ${R.kissBest} kisses (${R.kissPlays} game${R.kissPlays > 1 ? 's' : ''})` : 'Not played yet']);
+    rows.push(['🎡 Date night', R.wheel?.length ? R.wheel.at(-1) : 'Not spun yet']);
+    rows.push(['🪙 Scratch card', R.scratch ? 'Won a dinner date!' : 'Not scratched yet']);
+    rows.push(['🎟️ Coupons', R.coupons?.length ? R.coupons.join(', ') : 'None redeemed yet']);
+    rows.push(['😠 Angry button', R.angryTaps ? `Pressed ${R.angryTaps}× ${R.forgiven ? '— forgiven me ✅' : '— still deciding 😬'}` : 'Never angry 😇']);
+    rows.push(['💍 Forever?', R.forever != null ? `YES! ${R.forever ? `(after dodging "No" ${R.forever}×)` : '(instantly)'}` : 'Still to answer… scroll down 👇']);
+    box.replaceChildren(claimCard(`${C.her}'s Report Card 📋`, rows.map(([a, b]) => `${a.trim().startsWith('Who') || a.startsWith('   ') ? '   • ' + a.trim() : a}: ${b}`), 'All of the above + me, forever 💞'));
+  };
+  render(); reportHooks.push(render);
 }
 
 function typeLoop(node, lines) {
