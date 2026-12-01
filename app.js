@@ -42,15 +42,16 @@ function burst(x, y, n = 10) {
 }
 
 /* ---------------- Crypto ---------------- */
-let KEY = null;
+let KEY = null, VER = '';
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 async function deriveKey(pw) {
-  const { salt, iter } = await (await fetch('data/salt.json', { cache: 'no-store' })).json();
+  const { salt, iter, v } = await (await fetch('data/salt.json', { cache: 'no-store' })).json();
+  VER = v || String(Date.now()); // each build gets a new version so stale cached files are never mixed with a new key
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(salt), iterations: iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
 }
 async function open(url, key = KEY) {
-  const buf = new Uint8Array(await (await fetch(url)).arrayBuffer());
+  const buf = new Uint8Array(await (await fetch(`${url}?v=${VER}`)).arrayBuffer());
   return crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12));
 }
 

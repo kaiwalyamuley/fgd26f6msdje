@@ -30,7 +30,7 @@ for (const id of used) { if (!dims[id]) throw new Error('Unknown photo ' + id); 
 
 await rm('data', { recursive: true, force: true });
 await mkdir('data/p', { recursive: true });
-await writeFile('data/salt.json', JSON.stringify({ salt: Buffer.from(salt).toString('base64'), iter: ITER }));
+await writeFile('data/salt.json', JSON.stringify({ salt: Buffer.from(salt).toString('base64'), iter: ITER, v: Date.now().toString(36) }));
 await writeFile('data/content.bin', await seal(enc.encode(JSON.stringify(content))));
 let total = 0;
 for (const id of used) {
