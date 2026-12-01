@@ -471,7 +471,7 @@ function buildScratch(app) {
 /* Love coupons she can redeem (remembered on her phone) */
 function buildCoupons(app) {
   const s = section(app, 'Valid forever', 'Love <span class="s">coupons</span>', 'Tap a coupon to redeem it, then show it to me. I am legally (emotionally) bound to honour it.');
-  const grid = el('div', 'coupons'); s.appendChild(grid);
+  const grid = el('div', 'coupons'); s.appendChild(grid); s.appendChild(text('p', 'swipe-hint', 'Swipe for more coupons →'));
   const KEYS = 'love-coupons-used'; let used = [];
   try { used = JSON.parse(localStorage.getItem(KEYS) || '[]'); } catch {}
   const msg = el('p', 'q-reply center'); msg.style.textAlign = 'center';
